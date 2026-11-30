@@ -831,16 +831,23 @@ function finish(allDone) {
       `${S.timeUp ? ' · ⏰ Zeit abgelaufen' : ''}${S.done < S.ids.length ? ` · ${S.ids.length - S.done} Fragen nicht beantwortet (0 Punkte)` : ''}` +
       `<br><span class="hint">Gewertet wie in Moodle („Points out of 4.00“): 1 Punkt pro richtig markierter Aussage.</span>`;
   } else {
-    main = `${c.right} / ${c.total}`;
-    main = `${c.right} richtig · ${c.wrong} falsch`;
-    sub = `${scopeName}: ${c.total - c.fresh} von ${c.total} im aktuellen Durchgang beantwortet (es zählt nur die erste Antwort) · in dieser Sitzung ${S.right} von ${S.done} Fragen beim ersten Versuch richtig`;
+    // Ergebnis DIESER Sitzung (erste Antwort pro Frage) – unabhängig davon, ob der Durchgang gerade neu begonnen hat
+    const sw = S.done - S.right, spct = S.done ? Math.round(100 * S.right / S.done) : 0;
+    main = `${S.right} richtig · ${sw} falsch`;
+    let pass = '';
+    if (S.chapter) {
+      const v = chapView(S.chapter), cp = v.cp, ans = c.total - c.fresh;
+      pass = ans ? `Kapitel ${S.chapter} · Durchgang ${cp}: ${ans} von ${c.total} beantwortet (✓ ${c.right} · ✗ ${c.wrong})`
+        : (cp > 1 ? `Kapitel ${S.chapter} · Durchgang ${cp - 1} abgeschlossen: ${v.right} / ${v.total} richtig (${Math.round(100 * v.right / v.total)}%) – Durchgang ${cp} beginnt beim nächsten Mal` : '');
+    } else pass = `Alle Kapitel: ${c.total - c.fresh} von ${c.total} im aktuellen Durchgang beantwortet`;
+    sub = `${S.done} Fragen in dieser Sitzung · ${spct}% beim ersten Versuch richtig${pass ? `<br><span class="hint">${pass}</span>` : ''}`;
   }
   let h = `<div class="top"><button class="ghost" onclick="menu()">← Menü</button><span class="pill">${esc(S.title)}</span></div>
     ${(S.passLog || []).map(m => `<div class="infobox passdone">${m}</div>`).join('')}
     <div class="card">${allDone ? '<p><b>🎉 Für heute ist hier alles erledigt.</b></p>' : ''}
-    <div class="pill">${S.mode === 'exam' ? 'Ergebnis' : 'Fortschritt'}</div>
+    <div class="pill">${S.mode === 'exam' ? 'Ergebnis' : 'Ergebnis dieser Sitzung'}</div>
     <div class="big" style="color:${S.mode === 'exam' && main.includes('nicht') ? 'var(--bad)' : 'var(--ok)'}">${main}</div><div>${sub}</div>
-    ${S.mode !== 'exam' ? bar(c) : ''}
+    ${S.mode !== 'exam' && S.done ? bar({ right: S.right, wrong: S.done - S.right, total: S.done }) : ''}
     <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
       ${S.mode === 'learn' ? `<button class="btn" onclick="startLearn(${S.chapter || 0})">Weiterlernen</button>` : `<button class="btn" onclick="again()">Nochmal</button>`}
       ${wrong.length ? `<button class="ghost" onclick="retryWrong()">Die ${wrong.length} falschen dieser Sitzung nochmal</button>` : ''}</div></div>`;
