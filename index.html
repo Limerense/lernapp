@@ -187,6 +187,7 @@ body.mdl-on .wrap{max-width:900px;padding-top:max(10px,env(safe-area-inset-top))
 .mdl-prog .bar{margin:0 0 5px;background:#e9ecef}
 body.mdl-on .infobox{background:#e7f1fb;color:#373a3c}
 body.mdl-on .infobox.passdone{border-color:#2e7d32}
+.solution .sol-ex{white-space:pre-wrap;line-height:1.55}
 </style>
 </head>
 <body>
@@ -733,20 +734,31 @@ const hasSolution = q => !!(q.explanation || q.note || q.source || q.ai);
 // {{n}} im Lösungstext = Antwort Nr. n in der Original-Reihenfolge der Quelle.
 // Wird beim Anzeigen durch den Buchstaben in der AKTUELLEN (gemischten) Reihenfolge + Antworttext ersetzt.
 function optRefs(text, q, order) {
-  return esc(text).replace(/\{\{(\d+)\}\}/g, (m, n) => {
+  return esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\{\{(\d+)\}\}/g, (m, n) => {
     const oi = +n - 1;
     if (!q.options || !q.options[oi]) return m;
     const k = order ? order.indexOf(oi) : -1;
-    return `${k >= 0 ? `<b>${LETTERS[k]}</b> ` : ''}„${esc(q.options[oi])}“`;
+    return `${k >= 0 ? `<b>${LETTERS[k].toLowerCase()}.</b> ` : ''}„${esc(q.options[oi])}“`;
   });
 }
 function solutionBox(q, compact, order) {
   let h = `<div class="solution">${compact ? '' : '<div class="sol-h">💡 Solution</div>'}`;
-  if (!compact && q.options) {
+  const ex = q.explanation || '', detailed = /^\{\{\d+\}\}/m.test(ex);
+  if (!compact && q.options && !detailed) {
     const idx = order || q.options.map((_, i) => i);
-    h += `<div class="sol-right">Correct: ${idx.map((oi, k) => q.correct[oi] ? (order ? `<b>${LETTERS[k]}</b> ` : '') + esc(q.options[oi]) : null).filter(Boolean).join(' · ') || 'none of the statements'}</div>`;
+    h += `<div class="sol-right">Correct: ${idx.map((oi, k) => q.correct[oi] ? (order ? `<b>${LETTERS[k].toLowerCase()}.</b> ` : '') + esc(q.options[oi]) : null).filter(Boolean).join(' · ') || 'none of the statements'}</div>`;
   }
-  if (q.explanation) h += `<p>${optRefs(q.explanation, q, order)}</p>`;
+  if (ex) {
+    // Zeilen, die mit {{n}} beginnen (eine pro Aussage), in die angezeigte Reihenfolge a, b, c, d bringen
+    let txt = ex;
+    if (detailed && order) {
+      const lines = ex.split('\n'), opt = lines.filter(l => /^\{\{\d+\}\}/.test(l));
+      const pos = l => order.indexOf(+l.match(/^\{\{(\d+)\}\}/)[1] - 1);
+      const sorted = opt.slice().sort((a, b) => pos(a) - pos(b));
+      let i = 0; txt = lines.map(l => /^\{\{\d+\}\}/.test(l) ? sorted[i++] : l).join('\n');
+    }
+    h += `<p class="sol-ex">${optRefs(txt, q, order)}</p>`;
+  }
   if (q.note) h += `<p class="sol-note">⚠️ ${optRefs(q.note, q, order)}</p>`;
   if (q.ai) h += `<p class="hint" style="margin:6px 0 0">🤖 Diese Frage hat Claude (KI) nach dem offiziellen Lehrplan erstellt – sie stammt nicht aus deinen Unterlagen.</p>`;
   else if (q.source && q.source.kahoot) h += `<p class="hint" style="margin:6px 0 0">Quelle: Kahoot-Fragensammlung (Test 1 &amp; 2) – Lösung geprüft, Erklärung von Claude</p>`;
@@ -948,6 +960,8 @@ document.addEventListener('keydown', e => {
 async function loadDeck(id) {
   const d = DECKS.find(x => x.id === id) || DECKS[0];
   const data = await getJSON(d.file);
+  // ausführliche Erklärungen (eigene Datei je Fach, Schlüssel = Fragen-ID ohne Präfix) ersetzen die kurze Erklärung
+  if (d.explain) try { const ex = await getJSON(d.explain); data.questions.forEach(q => { if (ex[q.id]) q.explanation = ex[q.id]; }); } catch (_) {}
   // Fragen-IDs bekommen das Präfix des Fachs, damit sich der Fortschritt der Fächer nie vermischt
   data.questions.forEach(q => { q.id = d.prefix + q.id; });
   DECK = d; DB = data; CH = {}; BYID = {};
