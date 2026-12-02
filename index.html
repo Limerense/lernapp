@@ -760,7 +760,7 @@ function solutionBox(q, compact, order) {
     h += `<p class="sol-ex">${optRefs(txt, q, order)}</p>`;
   }
   if (q.note) h += `<p class="sol-note">⚠️ ${optRefs(q.note, q, order)}</p>`;
-  if (q.ai) h += `<p class="hint" style="margin:6px 0 0">🤖 Diese Frage hat Claude (KI) nach dem offiziellen Lehrplan erstellt – sie stammt nicht aus deinen Unterlagen.</p>`;
+  if (q.ai) h += `<p class="hint" style="margin:6px 0 0">🤖 ${DECK.aiNote ? esc(DECK.aiNote) : 'Diese Frage hat Claude (KI) nach dem offiziellen Lehrplan erstellt – sie stammt nicht aus deinen Unterlagen.'}</p>`;
   else if (q.source && q.source.kahoot) h += `<p class="hint" style="margin:6px 0 0">Quelle: Kahoot-Fragensammlung (Test 1 &amp; 2) – Lösung geprüft, Erklärung von Claude</p>`;
   else if (q.source && q.source.page) h += `<p class="hint" style="margin:6px 0 0">Quelle: ${esc(DECK.title)} – PDF-Seite ${q.source.page}</p>`;
   return h + `</div>`;
